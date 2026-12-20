@@ -183,6 +183,10 @@ docs/               architecture, ADRs, benchmarks, eval, security, runbook
 - Two of six unanswerable questions get answered from related passages. Better abstention needs
   either a stronger reranker or a model-side relevance check.
 
+## Working on this repo
+
+[AGENTS.md](AGENTS.md) is the hand-off guide for AI coding agents and new engineers: a map of the code, the commands, the invariants that must not break, known gaps and how to verify a change. `CLAUDE.md` points Claude Code at it.
+
 ## License
 
 [MIT](LICENSE)
