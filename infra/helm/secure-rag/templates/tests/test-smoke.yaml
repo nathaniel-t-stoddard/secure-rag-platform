@@ -1,0 +1,54 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "rag.fullname" . }}-smoke
+  labels:
+    {{- include "rag.labels" . | nindent 4 }}
+    app.kubernetes.io/component: smoke-test
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext: {{- toYaml .Values.podSecurityContext | nindent 4 }}
+  containers:
+    - name: smoke
+      image: {{ include "rag.apiImage" . }}
+      imagePullPolicy: {{ .Values.api.image.pullPolicy }}
+      securityContext: {{- toYaml .Values.containerSecurityContext | nindent 8 }}
+      resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {cpu: 500m, memory: 256Mi}}
+      command:
+        - python
+        - -c
+        - |
+          import json, urllib.error, urllib.request
+          api, web = "http://{{ include "rag.fullname" . }}-api", "http://{{ include "rag.fullname" . }}-web"
+          def call(path, body=None, token=None, raw=False):
+              req = urllib.request.Request(api + path, data=json.dumps(body).encode() if body is not None else None,
+                                           headers={"Content-Type": "application/json", **({"Authorization": f"Bearer {token}"} if token else {})})
+              with urllib.request.urlopen(req, timeout=60) as r:
+                  return r.read().decode() if raw else json.load(r)
+          def status(path, token):
+              try:
+                  call(path, token=token)
+                  return 200
+              except urllib.error.HTTPError as e:
+                  return e.code
+          assert call("/health")["status"] == "ok"
+          token = {u: call("/api/v1/auth/demo-login", {"username": u})["token"] for u in ("contractor", "ciso")}
+          docs = {u: call("/api/v1/documents", token=t) for u, t in token.items()}
+          assert docs["contractor"] and all(d["classification"] == "PUBLIC" for d in docs["contractor"]), "contractor sees non-public rows"
+          restricted = [d for d in docs["ciso"] if d["classification"] == "RESTRICTED"]
+          assert restricted, "the CISO should see restricted documents (positive control)"
+          assert status(f"/api/v1/documents/{restricted[0]['documentId']}", token["contractor"]) == 404, "restricted document readable by contractor"
+          q = "What caused incident IR-2026-014?"
+          hits = {u: call("/api/v1/search", {"query": q}, t)["results"] for u, t in token.items()}
+          assert all(h["classification"] == "PUBLIC" for h in hits["contractor"]), "search leaked a passage"
+          ciso_answer = call("/api/v1/chat", {"question": q}, token["ciso"], raw=True)
+          contractor_answer = call("/api/v1/chat", {"question": q}, token["contractor"], raw=True)
+          assert "Root cause" in ciso_answer, "the CISO should get the incident answer"
+          assert "Root cause" not in contractor_answer, "the contractor's answer mentions the incident"
+          assert urllib.request.urlopen(web + "/", timeout=10).status == 200
+          print(f"smoke ok: contractor {len(docs['contractor'])} docs, ciso {len(docs['ciso'])} docs; "
+                f"restricted document hidden; chat answered for ciso and withheld for contractor")

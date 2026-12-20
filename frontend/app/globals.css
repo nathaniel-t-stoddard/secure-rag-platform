@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ground: #e9ecea;
+  --color-page: #ffffff;
+  --color-ink: #17201c;
+  --color-ink-soft: #4d5852;
+  --color-hair: #cfd5d1;
+  --color-hair-soft: #e2e6e3;
+  --color-ref: #1a5a8a;
+  --color-ref-wash: #e3eef7;
+  --color-flag: #7d5200;
+  --color-flag-wash: #f7eed8;
+  --color-focus: #1a5a8a;
+
+  --color-public: #2d6a3e;
+  --color-public-wash: #e3efe6;
+  --color-internal: #2f4f6f;
+  --color-internal-wash: #e1e8ef;
+  --color-confidential: #6a3d8f;
+  --color-confidential-wash: #eee6f5;
+  --color-restricted: #9b1d2a;
+  --color-restricted-wash: #f6e3e5;
+
+  --font-sans: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-literata), ui-serif, Georgia, serif;
+
+  --text-xs: 12.5px;
+  --text-sm: 13.5px;
+  --text-base: 15px;
+  --text-lg: 17px;
+  --text-xl: 21px;
+  --text-2xl: 27px;
+
+  --radius-sm: 3px;
+}
+
+@layer base {
+  html {
+    background: var(--color-ground);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+  body {
+    font-size: var(--text-base);
+    line-height: 1.5;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: #cfe0ee;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      /* biome-ignore lint/complexity/noImportantStyles: reduced motion must override component transitions */
+      animation-duration: 0.01ms !important;
+      /* biome-ignore lint/complexity/noImportantStyles: reduced motion must override component transitions */
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Answers and passages: a reading measure in the document face. */
+  .prose-doc {
+    font-family: var(--font-serif);
+    font-size: var(--text-lg);
+    line-height: 1.6;
+    max-width: 68ch;
+  }
+  .banner {
+    letter-spacing: 0.14em;
+    transition: background-color 400ms ease;
+  }
+  .table-ruled th {
+    text-align: left;
+    font-weight: 600;
+    font-size: var(--text-sm);
+    color: var(--color-ink-soft);
+    border-bottom: 1px solid var(--color-hair);
+    padding: 0.5rem 0.75rem;
+  }
+  .table-ruled td {
+    border-bottom: 1px solid var(--color-hair-soft);
+    padding: 0.55rem 0.75rem;
+    vertical-align: top;
+  }
+  .table-ruled tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  @keyframes caret {
+    50% {
+      opacity: 0;
+    }
+  }
+  .caret::after {
+    content: "";
+    display: inline-block;
+    width: 0.5ch;
+    height: 1em;
+    margin-left: 2px;
+    vertical-align: -0.1em;
+    background: var(--color-ink-soft);
+    animation: caret 1s steps(1) infinite;
+  }
+}

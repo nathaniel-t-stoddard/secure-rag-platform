@@ -1,0 +1,7 @@
+apiVersion: v2
+name: secure-rag
+description: Permission-aware RAG assistant - API, ingestion worker, web app, seed job and optional pgvector Postgres
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+keywords: [rag, pgvector, row-level-security, fastapi, nextjs]

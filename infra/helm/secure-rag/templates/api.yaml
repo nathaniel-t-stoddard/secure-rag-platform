@@ -1,0 +1,67 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "rag.fullname" . }}-api
+  labels: {{- include "rag.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "rag.selector" (dict "root" . "component" "api") | nindent 4 }}
+  ports: [{name: http, port: 80, targetPort: http}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "rag.fullname" . }}-api
+  labels: {{- include "rag.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.api.replicas }}
+  {{- end }}
+  selector:
+    matchLabels: {{- include "rag.selector" (dict "root" . "component" "api") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "rag.labels" . | nindent 8 }}
+        app.kubernetes.io/component: api
+      annotations:
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: api
+          image: {{ include "rag.apiImage" . }}
+          imagePullPolicy: {{ .Values.api.image.pullPolicy }}
+          # Only the rag_app URL: this pod cannot connect as the schema owner, so row-level security
+          # applies to every query it makes.
+          env:
+            {{- include "rag.commonEnv" . | nindent 12 }}
+            - name: DATABASE_URL
+              valueFrom: {secretKeyRef: {name: {{ include "rag.apiSecret" . }}, key: DATABASE_URL}}
+            - name: DATABASE_OWNER_URL
+              value: ""
+            - name: JWT_SECRET
+              valueFrom: {secretKeyRef: {name: {{ include "rag.apiSecret" . }}, key: JWT_SECRET}}
+            - name: CONTEXT_SIGNING_KEY
+              valueFrom: {secretKeyRef: {name: {{ include "rag.apiSecret" . }}, key: CONTEXT_SIGNING_KEY}}
+            - name: ANTHROPIC_API_KEY
+              valueFrom: {secretKeyRef: {name: {{ include "rag.apiSecret" . }}, key: ANTHROPIC_API_KEY, optional: true}}
+          ports: [{name: http, containerPort: 8000}]
+          readinessProbe:
+            # Fails while Postgres is unreachable, before migrations, and if RLS ever stops failing closed.
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            tcpSocket: {port: http}   # not /health: a database outage should not restart every pod
+            periodSeconds: 15
+          startupProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 2
+            failureThreshold: 60      # model load on a cold node
+          resources: {{- toYaml .Values.api.resources | nindent 12 }}
+          securityContext: {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: tmp, emptyDir: {}}

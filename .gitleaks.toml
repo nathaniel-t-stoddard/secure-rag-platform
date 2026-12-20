@@ -1,0 +1,21 @@
+# Default gitleaks rules, minus paths that are generated locally and never committed
+# (Next.js writes random preview-mode keys into .next/ on every build).
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Build output, installed dependencies and downloaded models"
+paths = [
+  '''(^|/)node_modules/''',
+  '''(^|/)\.next/''',
+  '''(^|/)\.venv/''',
+  '''(^|/)\.terraform/''',
+  '''(^|/)data/models/''',
+  '''(^|/)(test-results|playwright-report)/''',
+]
+
+[[allowlists]]
+description = "Corpus manifest: each document's slug is stored under a field named key"
+condition = "AND"
+paths = ['''^data/corpus/manifest\.json$''']
+regexes = ['''"key": "[a-z0-9-]+"''']

@@ -1,0 +1,89 @@
+# Images run as non-root with a read-only root filesystem.
+api:
+  image:
+    repository: ghcr.io/OWNER/secure-rag-api
+    tag: ""            # defaults to the chart appVersion
+    pullPolicy: IfNotPresent
+  replicas: 2
+  resources:
+    requests: {cpu: 250m, memory: 512Mi}
+    limits: {cpu: "2", memory: 1Gi}       # the embedding model and cross-encoder run in-process
+  env:
+    LLM_MODE: replay   # replay serves recorded answers ($0); live needs ANTHROPIC_API_KEY in the API secret
+    LOG_LEVEL: INFO
+    RATE_LIMIT_PER_MINUTE: "600"
+    CHAT_RATE_LIMIT_PER_MINUTE: "30"
+  # Browser origins allowed by CORS (the web app's public URL).
+  corsOrigins: ["http://localhost:3103"]
+
+# Ingestion worker: claims queued uploads (FOR UPDATE SKIP LOCKED), parses, screens and embeds them.
+worker:
+  replicas: 1
+  resources:
+    requests: {cpu: 250m, memory: 512Mi}
+    limits: {cpu: "2", memory: 1Gi}
+
+web:
+  image:
+    repository: ghcr.io/OWNER/secure-rag-web
+    tag: ""
+    pullPolicy: IfNotPresent
+  uid: 65532          # distroless "nonroot" user
+  replicas: 2
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {cpu: 500m, memory: 256Mi}
+
+# In-cluster pgvector Postgres for demos and CI. For production set enabled=false, create the roles with
+# files/init-roles.sh on a managed Postgres (Cloud SQL, Neon) and supply the URLs through secrets.existing.
+postgres:
+  enabled: true
+  image: pgvector/pgvector:0.8.1-pg17
+  storage: 2Gi
+  storageClassName: ""
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "1", memory: 1Gi}
+
+# Two Secrets, so the API pods never hold the schema owner's credentials:
+#   api:   DATABASE_URL (rag_app, NOBYPASSRLS), JWT_SECRET, CONTEXT_SIGNING_KEY, optional ANTHROPIC_API_KEY
+#   owner: DATABASE_OWNER_URL (rag_owner), CONTEXT_SIGNING_KEY (same value), and the Postgres role passwords
+# The worker gets only DATABASE_OWNER_URL; the seed job adds CONTEXT_SIGNING_KEY.
+# Leave both empty to let the chart generate them (values persist across upgrades).
+secrets:
+  existing:
+    api: ""
+    owner: ""
+
+seed:
+  enabled: true        # Job per release revision: migrations, context key, corpus load and ingestion
+  backoffLimit: 6
+  reset: false         # true re-creates the corpus from scratch on the next upgrade
+
+autoscaling:
+  enabled: false
+  api: {minReplicas: 2, maxReplicas: 6, targetCPUUtilizationPercentage: 70}
+  web: {minReplicas: 2, maxReplicas: 4, targetCPUUtilizationPercentage: 70}
+
+networkPolicy:
+  enabled: true        # Postgres accepts connections only from the API, worker and seed job
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  webHost: rag.example.com
+  apiHost: api.rag.example.com
+  tls: []
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile: {type: RuntimeDefault}
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: {drop: [ALL]}

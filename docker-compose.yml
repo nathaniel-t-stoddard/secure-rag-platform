@@ -1,0 +1,83 @@
+# One command: `docker compose up --build` -> Postgres with roles, migrations + seed, API, worker, web.
+#   web  http://localhost:3103   api  http://localhost:8103/docs
+name: secure-rag
+
+x-backend: &backend
+  build: {context: ., dockerfile: backend/Dockerfile}
+  image: secure-rag-api:latest
+
+# Settings every backend process reads. Each service adds only the credentials it uses: the API never
+# gets the schema owner's URL, and the worker gets nothing but that URL.
+x-common-env: &common-env
+  ENVIRONMENT: ${ENVIRONMENT:-demo}
+  LLM_MODE: ${LLM_MODE:-replay}
+  CORS_ORIGINS: '["http://localhost:3103"]'
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  UPLOADS_ENABLED: ${UPLOADS_ENABLED:-true}
+
+services:
+  db:
+    image: pgvector/pgvector:0.8.1-pg17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      RAG_OWNER_PASSWORD: ${RAG_OWNER_PASSWORD:-rag_owner}
+      RAG_APP_PASSWORD: ${RAG_APP_PASSWORD:-rag_app}
+    ports: ["5403:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/db/init-roles.sh:/docker-entrypoint-initdb.d/10-init-roles.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d rag"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  # one-shot: migrations, context key, corpus load and ingestion
+  migrate:
+    <<: *backend
+    command: ["/app/backend/docker/migrate-and-seed.sh"]
+    environment:
+      <<: *common-env
+      DATABASE_OWNER_URL: postgresql+asyncpg://rag_owner:${RAG_OWNER_PASSWORD:-rag_owner}@db:5432/rag
+      CONTEXT_SIGNING_KEY: ${CONTEXT_SIGNING_KEY:-local-compose-context-key-0123456789}
+      SEED_RESET: ${SEED_RESET:-0}
+    healthcheck: {disable: true}
+    depends_on:
+      db: {condition: service_healthy}
+
+  api:
+    <<: *backend
+    ports: ["8103:8000"]
+    environment:
+      <<: *common-env
+      DATABASE_URL: postgresql+asyncpg://rag_app:${RAG_APP_PASSWORD:-rag_app}@db:5432/rag
+      DATABASE_OWNER_URL: ""
+      JWT_SECRET: ${JWT_SECRET:-local-compose-secret-change-me-0123456789}
+      CONTEXT_SIGNING_KEY: ${CONTEXT_SIGNING_KEY:-local-compose-context-key-0123456789}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
+  worker:
+    <<: *backend
+    command: ["rag-worker"]
+    environment:
+      <<: *common-env
+      DATABASE_OWNER_URL: postgresql+asyncpg://rag_owner:${RAG_OWNER_PASSWORD:-rag_owner}@db:5432/rag
+    healthcheck: {disable: true}
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
+  web:
+    build:
+      context: frontend
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8103
+    image: secure-rag-web:latest
+    ports: ["3103:3000"]
+    depends_on:
+      api: {condition: service_healthy}
+
+volumes:
+  pgdata:

@@ -1,0 +1,46 @@
+[project]
+name = "rag-api"
+version = "0.1.0"
+description = "Permission-aware RAG: ingestion, hybrid retrieval under Postgres row-level security, cited answers, guardrails and evals"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.32",
+  "pydantic>=2.10",
+  "pydantic-settings>=2.6",
+  "sqlalchemy[asyncio]>=2.0.36",
+  "asyncpg>=0.30",
+  "alembic>=1.14",
+  "pgvector>=0.3",
+  "structlog>=24.4",
+  "pyjwt>=2.10",
+  "anthropic>=0.75",
+  "numpy>=2.1",
+  "fastembed>=0.5",
+  "pypdf>=5.1",
+  "python-docx>=1.1",
+  "selectolax>=0.3",
+  "python-multipart>=0.0.20",
+  "prometheus-client>=0.21",
+  "opentelemetry-api>=1.29",
+  "opentelemetry-sdk>=1.29",
+  "opentelemetry-exporter-otlp-proto-http>=1.29",
+  "opentelemetry-instrumentation-fastapi>=0.50b0",
+]
+
+[project.optional-dependencies]
+generate = ["reportlab>=4.2"]
+
+[project.scripts]
+rag-sample = "app.ingest.sample:main"
+rag-seed = "app.seed:main"
+rag-worker = "app.ingest.worker:main"
+rag-eval = "app.evals.run:main"
+rag-bench = "app.bench:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]

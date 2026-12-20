@@ -1,0 +1,40 @@
+{{- if .Values.seed.enabled }}
+# A plain Job (not a Helm hook), so `helm install --wait --wait-for-jobs` waits for it. The API's readiness
+# probe fails until the schema exists, so traffic reaches the API only after this has run.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "rag.fullname" . }}-seed-{{ .Release.Revision }}
+  labels: {{- include "rag.labels" . | nindent 4 }}
+spec:
+  backoffLimit: {{ .Values.seed.backoffLimit }}
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        {{- include "rag.labels" . | nindent 8 }}
+        app.kubernetes.io/component: seed
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- include "rag.waitForPostgres" . | nindent 6 }}
+      containers:
+        - name: seed
+          image: {{ include "rag.apiImage" . }}
+          imagePullPolicy: {{ .Values.api.image.pullPolicy }}
+          command: [/app/backend/docker/migrate-and-seed.sh]
+          env:
+            {{- include "rag.commonEnv" . | nindent 12 }}
+            {{- include "rag.ownerUrl" . | nindent 12 }}
+            # The seed job stores the context-signing key in Postgres, where row-level security checks it.
+            - name: CONTEXT_SIGNING_KEY
+              valueFrom: {secretKeyRef: {name: {{ include "rag.ownerSecret" . }}, key: CONTEXT_SIGNING_KEY}}
+            - {name: SEED_RESET, value: {{ ternary "1" "0" .Values.seed.reset | quote }}}
+          securityContext: {{- toYaml .Values.containerSecurityContext | nindent 12 }}
+          resources: {{- toYaml .Values.worker.resources | nindent 12 }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: tmp, emptyDir: {}}
+{{- end }}

@@ -1,0 +1,11 @@
+The permission-aware assistant is installed as {{ include "rag.fullname" . }}.
+
+The seed job runs migrations and ingests the corpus; the API turns ready when it has finished:
+  kubectl -n {{ .Release.Namespace }} get jobs,pods -l app.kubernetes.io/instance={{ .Release.Name }}
+
+Try it locally:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "rag.fullname" . }}-api 8103:80
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "rag.fullname" . }}-web 3103:80
+  open http://localhost:3103   (the web image calls the API URL it was built with)
+
+Smoke and leakage test:  helm test {{ .Release.Name }} -n {{ .Release.Namespace }} --logs

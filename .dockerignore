@@ -1,0 +1,20 @@
+# Backend build context is the repo root; send only what backend/Dockerfile copies.
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+.git
+.env
+.env.*
+!.env.example
+frontend
+data/models
+data/raw
+data/public
+data/fetched
+infra
+docs
+!docs/eval/latest.json
+backend/tests
+*.log
