@@ -18,4 +18,6 @@ paths = [
 description = "Corpus manifest: each document's slug is stored under a field named key"
 condition = "AND"
 paths = ['''^data/corpus/manifest\.json$''']
-regexes = ['''"key": "[a-z0-9-]+"''']
+regexTarget = "match"
+# The rule's match starts at `key"` (no opening quote), so the pattern does too. Slugs only.
+regexes = ['''key"\s*:\s*"[a-z0-9]+(-[a-z0-9]+)*"''']
