@@ -1,6 +1,6 @@
 # Secure RAG Platform
 
-[![ci](https://github.com/nstoddard17/secure-rag-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/nstoddard17/secure-rag-platform/actions/workflows/ci.yml)
+[![ci](https://github.com/nathaniel-t-stoddard/secure-rag-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/nathaniel-t-stoddard/secure-rag-platform/actions/workflows/ci.yml)
 
 A question-answering assistant over policy, security and contract documents that never shows a
 reader anything they aren't cleared to see. Access is enforced by Postgres row-level security

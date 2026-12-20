@@ -70,7 +70,7 @@ Classification banners and portion marks appear throughout the UI; keep them on 
 ## Current state (2026-12-20)
 
 Built and verified locally (106 Python tests, 83% coverage; 7 web, 6 Playwright; Helm test on kind; trivy
-clean). Committed locally and pushed to a private GitHub repo.
+clean). Hosted in the private GitHub repo nathaniel-t-stoddard/secure-rag-platform.
 
 Open items:
 
@@ -80,7 +80,7 @@ Open items:
 - Injection screening is pattern-based; a classifier would catch paraphrases.
 - Two of six unanswerable questions get answered from related passages.
 - Demo sign-in only; production needs OIDC claims mapped to clearance, departments and groups.
-- CI has not yet run on GitHub; expect first-run fixes.
+- CI passes on GitHub (every job); keep it green.
 
 ## How to verify a change
 
