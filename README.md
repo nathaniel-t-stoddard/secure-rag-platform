@@ -2,6 +2,10 @@
 
 [![ci](https://github.com/nathaniel-t-stoddard/secure-rag-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/nathaniel-t-stoddard/secure-rag-platform/actions/workflows/ci.yml)
 
+![Secure RAG Platform preview: the app beside its headline result](docs/images/social-preview.png)
+
+[Live demo](https://nathaniel-stoddard.com/secure-rag) · [Case study](https://nathaniel-stoddard.com/work/secure-rag-platform) · [Portfolio](https://nathaniel-stoddard.com)
+
 A question-answering assistant over policy, security and contract documents that never shows a
 reader anything they aren't cleared to see. Access is enforced by Postgres row-level security
 under every search. Answers cite their sources and say how they were produced. An evaluation
